@@ -8,14 +8,14 @@ const UNI = ["ETH", "SOL", "RAY"];
 const TOTAL_STEPS = 288; // both the practice and final windows are 288 steps of 15 minutes
 
 const P = {
-  r24In: 0.010, r48In: 0.005, r12In: 0.003, nearHigh: -0.002,
-  bOn: 0.010, bFull: 0.03, bExit: -0.004,
-  topn: 2, maxPos: 2, sizeLo: 40, sizeHi: 85,
-  trK: 10.0, trMin: 0.015, trMax: 0.06, hard: 0.035, r24Exit: -0.002,
-  brake: 0.03, brakeScale: 0.5, endFlat: 2, cool: 6,
-  dip: -0.03, dipMom: -0.002, dipBasket: -0.002, sizeDip: 25,
-  b48On: 0.002, dipB48: -0.01, bAdd: 0.018, addSize: 25, maxAdds: 1, posCap: 0.8,
-  lateBlock: 24, lateB: 0.02, fallbackStep: 200, fallbackR24: -0.005,
+  r24In: 0.011, r48In: 0.003, r12In: 0.005, nearHigh: -0.002,
+  bOn: 0.014, bFull: 0.03, bExit: -0.003,
+  topn: 2, maxPos: 2, sizeLo: 50, sizeHi: 70,
+  trK: 12.0, trMin: 0.012, trMax: 0.06, hard: 0.02, r24Exit: -0.004,
+  brake: 0.045, brakeScale: 0.5, endFlat: 2, cool: 4,
+  dip: -0.025, dipMom: -0.002, dipBasket: -0.002, sizeDip: 30,
+  b48On: 0.002, dipB48: -0.01, bAdd: 0.014, addSize: 20, maxAdds: 1, posCap: 0.8,
+  lateBlock: 24, lateB: 0.03, fallbackStep: 200, fallbackR24: -0.005,
 };
 
 interface Candle { asset: string; t: number; o: bigint; h: bigint; l: bigint; c: bigint; }

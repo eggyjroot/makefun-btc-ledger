@@ -29,32 +29,32 @@ rules:
 
 **Momentum breakout (main engine).** Buy when all of these hold:
 
-- asset 24-candle return > +1.0%, 48-candle return > +0.5%,
-  12-candle return > +0.3% (sustained, multi-horizon strength);
+- asset 24-candle return > +1.1%, 48-candle return > +0.3%,
+  12-candle return > +0.5% (sustained, multi-horizon strength);
 - price above its 48-candle SMA and within 0.2% of its 48-candle high
   (buying strength near highs, not catching knives);
-- basket 24-candle return > +1.0% and basket 48-candle return > +0.2%
+- basket 24-candle return > +1.4% and basket 48-candle return > +0.2%
   (the regime is risk-on, not one asset spiking alone);
 - the asset ranks in the top 2 of the cross-sectional momentum score.
 
-Size scales from 40% to 85% of holdings with basket strength
+Size scales from 50% to 70% of holdings with basket strength
 (`basket_r24 / 3%`, capped), so a confirmed surge is ridden hard and a
 marginal signal is probed small. At most 2 positions, at most one buy
-per step (avoids pending-order rejections), 6-step cooldown per asset
+per step (avoids pending-order rejections), 4-step cooldown per asset
 after an exit.
 
 **Add-on.** If a held asset is still near its high while the basket
-24-candle return exceeds +1.8%, add 25% once (position cap 80%).
+24-candle return exceeds +1.4%, add 20% once (position cap 80%).
 
 **Dip sleeve (secondary).** With no open position and the basket's
-48-candle trend not broken (> −1%), buy 25% of an asset that is >3%
+48-candle trend not broken (> −1%), buy 30% of an asset that is >3%
 below its 96-candle high but recovering on two horizons (4-candle and
 12-candle returns both positive, price back above 99.5% of its
 48-candle SMA). Two-horizon confirmation keeps the sleeve from buying
 falling knives.
 
 **Late-window guard.** No new entries in the last 24 steps unless the
-basket is strongly positive (> +2%): late entries pay two fees for
+basket is strongly positive (> +3%): late entries pay two fees for
 little remaining upside and can deepen the final drawdown.
 
 **Minimum-trade fallback.** If the bot has somehow made no trade by
@@ -65,18 +65,18 @@ so the entry always satisfies the one-filled-trade bar.
 
 Sell the whole position when any of these triggers:
 
-- trailing stop: close falls `max(1.5%, min(6%, 10 × vol))` below the
+- trailing stop: close falls `max(1.2%, min(6%, 12 × vol))` below the
   position's peak close (volatility-scaled, so quiet trends are given
   room and violent ones are cut fast);
-- hard stop: 3.5% below the fill price;
-- momentum decay: asset 24-candle return < −0.2%;
-- regime off: basket 24-candle return < −0.4%;
+- hard stop: 2% below the fill price;
+- momentum decay: asset 24-candle return < −0.4%;
+- regime off: basket 24-candle return < −0.3%;
 - end of window: flatten in the last 2 steps so the final sale happens
   at a chosen open instead of the forced last close.
 
 ## Drawdown control
 
-- The bot tracks its own equity peak. While drawdown exceeds 3%, new
+- The bot tracks its own equity peak. While drawdown exceeds 4.5%, new
   momentum sizes are halved (never fully locked out — a permanent lock
   after an early loss was the single biggest failure mode in testing;
   halving keeps the bot able to ride the recovery that repairs the
