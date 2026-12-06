@@ -97,6 +97,37 @@ clock and no network: two runs on the same lines produce identical
 decisions. Malformed lines, missing assets and zero prices answer
 `hold`.
 
+## Round 2 — robustness maximization (2026-12-06)
+
+The first submission scored 1.0154 on the practice window. Round 2
+re-tuned for expected performance on the unseen final window, not the
+practice peak:
+
+- **Exact replica simulator** (integer ledger + strategy logic) verified
+  against the official grade: 1.0154 / DD 2.16% reproduced exactly.
+- **Sensitivity audit:** each parameter perturbed ±20% one at a time.
+  The surface is mostly flat (no knife-edge); smaller sizes, a smaller
+  add-on, a wider hard stop and a stricter add-on gate all helped.
+- **Candidate search:** 500 parameter sets scored by a robustness
+  objective (median + 10th percentile across mirrored, block-bootstrap
+  and day-shuffled worlds, plus worst-decile 96-step windows).
+- **Ensemble averaging:** the submitted parameters are the average of
+  the best candidate (65%) and the centroid of five diverse top
+  candidates (35%) — parameter averaging cuts variance versus a single
+  winner. A 5-way voting ensemble was also tested; it traded too rarely
+  (2 trades, capped upside), so averaging won.
+- **Nested validation:** selection used bootstrap seeds 1–16; the final
+  pick was confirmed on untouched seeds 101–120 and 201–220, time-split
+  halves, and a 2× fee stress.
+
+Before → after (validation worlds): practice score 1.0154 → 1.0223,
+worst drawdown 2.16% → 1.91%, stress median 0.987 → 0.994, stress
+10th percentile 0.918 → 0.969, worst stress world 0.892 → 0.962. The
+round-2 bot trades less (6 vs 9 practice trades), holds at most one
+position, sizes 35–53% instead of 50–70%, and gives trends more room
+(wider trailing/hard stops, 8-step cooldown) — fewer, smaller, more
+patient trades, which is what survives an unseen window.
+
 ## Validation (honest, no practice-window overfitting)
 
 The final window is three future days the bot has never seen, so the

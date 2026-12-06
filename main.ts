@@ -7,15 +7,18 @@ const PB = 1000000000000n;
 const UNI = ["ETH", "SOL", "RAY"];
 const TOTAL_STEPS = 288; // both the practice and final windows are 288 steps of 15 minutes
 
+// Round 2 parameters: ensemble-averaged (65% best robust candidate + 35% centroid of
+// 5 diverse robust candidates) selected by nested walk-forward validation on
+// block-bootstrap / mirror / worst-window stresses. See STRATEGY.md.
 const P = {
-  r24In: 0.011, r48In: 0.003, r12In: 0.005, nearHigh: -0.002,
-  bOn: 0.014, bFull: 0.03, bExit: -0.003,
-  topn: 2, maxPos: 2, sizeLo: 50, sizeHi: 70,
-  trK: 12.0, trMin: 0.012, trMax: 0.06, hard: 0.02, r24Exit: -0.004,
-  brake: 0.045, brakeScale: 0.5, endFlat: 2, cool: 4,
-  dip: -0.025, dipMom: -0.002, dipBasket: -0.002, sizeDip: 30,
-  b48On: 0.002, dipB48: -0.01, bAdd: 0.014, addSize: 20, maxAdds: 1, posCap: 0.8,
-  lateBlock: 24, lateB: 0.03, fallbackStep: 200, fallbackR24: -0.005,
+  r24In: 0.0124, r48In: 0.0043, r12In: 0.0057, nearHigh: -0.0023,
+  bOn: 0.0156, bFull: 0.0309, bExit: -0.0044,
+  topn: 2, maxPos: 1, sizeLo: 35, sizeHi: 53,
+  trK: 12.1678, trMin: 0.0179, trMax: 0.0555, hard: 0.0256, r24Exit: -0.0048,
+  brake: 0.0443, brakeScale: 0.4554, endFlat: 2, cool: 8,
+  dip: -0.031, dipMom: -0.0023, dipBasket: -0.0013, sizeDip: 26,
+  b48On: 0.0036, dipB48: -0.0136, bAdd: 0.0134, addSize: 15, maxAdds: 2, posCap: 0.8109,
+  lateBlock: 27, lateB: 0.0333, fallbackStep: 200, fallbackR24: -0.005,
 };
 
 interface Candle { asset: string; t: number; o: bigint; h: bigint; l: bigint; c: bigint; }
