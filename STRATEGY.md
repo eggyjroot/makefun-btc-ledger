@@ -128,6 +128,53 @@ position, sizes 35–53% instead of 50–70%, and gives trends more room
 (wider trailing/hard stops, 8-step cooldown) — fewer, smaller, more
 patient trades, which is what survives an unseen window.
 
+## Round 3 — regime robustness (2026-12-07)
+
+Round 2 was diagnosed per market regime on synthetic worlds built from
+practice returns (strong up/down trends, detrended chop, whipsaw chop,
+2.5× volatility, gap jumps, V-reversal, blow-off crash, single-asset
+pump-dump) plus held-out variants with different constructions. Round 2's
+minus list: chop whipsaw bleed (0.9641, worst DD 2.89%), extreme-vol
+drawdown tax (final 1.0085 but DD 4.44% → score 0.9638), gap churn
+(0.9652), and a binary drawdown brake at 4.43% that engaged only after
+the damage the score taxes. Round 3 closes those minus with four
+structural mechanisms — no parameter was tuned to the practice window:
+
+1. **Graduated drawdown brake.** Size scales 1.0 → 0.7 → 0.5 → 0.35 as
+   drawdown passes 1.5% / 3% / 4.5% (dip entries stop past 3%). The
+   score taxes worst drawdown multiplicatively, so exposure shrinks
+   early instead of after a 4.43% cliff.
+2. **Chop guard.** The basket's 48-step efficiency ratio (|net move| /
+   path length) below 0.18 marks a directionless market: breakout size
+   ×0.65 and the 24-candle entry bar ×1.25. Breakouts in chop are mostly
+   fee bleed.
+3. **Absolute volatility-targeted sizing.** Momentum and dip sizes scale
+   by clamp(0.22% / 32-candle realized vol, 0.75, 1): the same percent
+   size in 2.5× volatility is 2.5× the drawdown risk, so size follows
+   risk, not just signal strength.
+4. **Volatility-scaled hard stop.** clamp(10 × vol, 2%, 6%) instead of a
+   fixed 2.56%, so noise in violent regimes stops triggering churn exits
+   while quiet-regime losses still cut at 2%.
+
+Rejected after A/B testing: gap-entry delay (worse worst-DD), portfolio
+DD stop (worse fresh-seed tail), 2-step breakout confirmation (kills
+trend entries), time stop, two-position diversification (helps
+idiosyncratic regimes, hurts correlated stress and downtrends),
+relative-vol sizing (fails uniform-vol regimes), divergence exit and
+add-on profit gate (no measurable effect).
+
+Before → after (exact-replica simulator, verified against official
+grade-local): practice score 1.0223 → 1.0109 with worst DD 1.91% →
+0.96% and fees halved; selection-suite worst world 0.9415 → 0.9524;
+fresh-seed (301–340) worst 0.9356 → 0.9595; regime-suite worst 0.9638 →
+0.9780 with worst regime DD 4.44% → 2.59%; held-out regime worst 0.9156
+→ 0.9517 with worst DD 5.22% → 2.54% (vol-3×-down world 0.9156 → 1.0292,
+vol-2× 0.9392 → 1.0114, vol-extreme-down 0.9638 → 0.9961). The cost is
+upside in clean strong trends (trend-up world 1.2403 → 1.2067): round 3
+trades a slice of best-case trend capture for a materially higher floor
+in the regimes where round 2 bled. All new constants were perturbed
+±20% with no knife-edge (robust objective 0.9918–0.9956 throughout).
+
 ## Validation (honest, no practice-window overfitting)
 
 The final window is three future days the bot has never seen, so the

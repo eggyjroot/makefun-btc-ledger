@@ -7,6 +7,14 @@ const PB = 1000000000000n;
 const UNI = ["ETH", "SOL", "RAY"];
 const TOTAL_STEPS = 288; // both the practice and final windows are 288 steps of 15 minutes
 
+// Round 3: round-2 parameters plus four structural robustness mechanisms aimed at
+// the unseen final window (see STRATEGY.md "Round 3"):
+//  1. graduated drawdown brake (size scales down from 1.5% DD instead of a binary
+//     brake at 4.43% that engaged after the damage),
+//  2. chop guard: basket 48-step efficiency ratio < 0.18 halves conviction
+//     (size x0.65, breakout bar x1.25) in directionless markets,
+//  3. absolute volatility-targeted sizing: size x clamp(0.22%/vol32, 0.75, 1),
+//  4. volatility-scaled hard stop: clamp(10 x vol32, 2%, 6%).
 // Round 2 parameters: ensemble-averaged (65% best robust candidate + 35% centroid of
 // 5 diverse robust candidates) selected by nested walk-forward validation on
 // block-bootstrap / mirror / worst-window stresses. See STRATEGY.md.
@@ -114,6 +122,21 @@ function decide(cd: Candle): string {
   const basketR24 = r24s.length ? r24s.reduce((s, x) => s + x, 0) / r24s.length : null;
   const r48s = [...allf.values()].map((f) => f.r48).filter((x): x is number => x !== null);
   const basketR48 = r48s.length ? r48s.reduce((s, x) => s + x, 0) / r48s.length : null;
+  // Basket efficiency ratio over 48 steps: |net move| / path length of the
+  // equal-weight basket log index. Near 0 = directionless chop; near 1 = clean trend.
+  let effRatio: number | null = null;
+  {
+    const hs = UNI.map((x) => hist.get(x)!).filter((h) => h.length > 48);
+    if (hs.length) {
+      const L = Math.min(...hs.map((h) => h.length));
+      const idx: number[] = [];
+      for (let i = L - 48; i < L; i++) idx.push(hs.reduce((s, h) => s + Math.log(h[i] / h[L - 48]), 0) / hs.length);
+      let path = 0; for (let i = 1; i < idx.length; i++) path += Math.abs(idx[i] - idx[i - 1]);
+      effRatio = path > 0 ? Math.abs(idx[idx.length - 1] - idx[0]) / path : null;
+    }
+  }
+  const chop = effRatio !== null && effRatio < 0.18;
+  const volScale = F.vol ? Math.max(0.75, Math.min(1, 0.0022 / F.vol)) : 1;
   const moms = new Map<string, number>();
   for (const [x, f] of allf) if (f.mom !== null) moms.set(x, f.mom);
   const ranked = [...moms.keys()].sort((x, y) => moms.get(y)! - moms.get(x)!);
@@ -126,7 +149,8 @@ function decide(cd: Candle): string {
     if (!P0) { P0 = { px: F.c, peak: F.c, adds: 0 }; pos.set(a, P0); }
     if (F.c > P0.peak) P0.peak = F.c;
     const trail = F.vol ? Math.max(P.trMin, Math.min(P.trMax, P.trK * F.vol)) : P.trMin;
-    if (F.c < P0.peak * (1 - trail) || F.c < P0.px * (1 - P.hard) ||
+    const hardEff = F.vol ? Math.max(0.02, Math.min(0.06, 10 * F.vol)) : P.hard;
+    if (F.c < P0.peak * (1 - trail) || F.c < P0.px * (1 - hardEff) ||
         (F.r24 !== null && F.r24 < P.r24Exit) ||
         (basketR24 !== null && basketR24 < P.bExit) || last <= P.endFlat) {
       cool.set(a, step); pos.delete(a);
@@ -154,8 +178,10 @@ function decide(cd: Candle): string {
   if (last <= P.endFlat + 2 || step - cool.get(a)! < P.cool || step - lastBuy < 1) return hold;
   if (cashFrac < 0.21 || npos >= P.maxPos || F.mom === null || basketR24 === null) return hold;
   if (last < P.lateBlock && basketR24 < P.lateB) return hold;
-  const ddScale = dd > P.brake ? P.brakeScale : 1.0;
-  const bo = F.r24 !== null && F.r24 > P.r24In && F.r48 !== null && F.r48 > P.r48In &&
+  // Graduated drawdown brake: the score taxes worst drawdown multiplicatively,
+  // so size shrinks early (from 1.5% DD) instead of waiting for a 4.43% binary brake.
+  const ddScale = dd <= 0.015 ? 1 : dd <= 0.03 ? 0.7 : dd <= 0.045 ? 0.5 : 0.35;
+  const bo = F.r24 !== null && F.r24 > P.r24In * (chop ? 1.25 : 1) && F.r48 !== null && F.r48 > P.r48In &&
     F.r12 !== null && F.r12 > P.r12In && F.c > F.sma48 && F.dd48 > P.nearHigh && basketR24 > P.bOn && (basketR48 === null || basketR48 > P.b48On);
   const tryBuy = (sizePct: number): string => {
     const waiting = pending.filter((p) => p.side === "buy").reduce((s, p) => s + p.amount, 0n);
@@ -170,13 +196,13 @@ function decide(cd: Candle): string {
   };
   if (bo && rank >= 0 && rank < P.topn) {
     const strength = Math.min(1, basketR24 / P.bFull);
-    const size = Math.round((P.sizeLo + (P.sizeHi - P.sizeLo) * strength) * ddScale);
+    const size = Math.round((P.sizeLo + (P.sizeHi - P.sizeLo) * strength) * ddScale * volScale * (chop ? 0.65 : 1));
     return tryBuy(Math.min(size, Math.floor(cashFrac * 100) - 1));
   }
-  if (dd <= P.brake && npos === 0 && (basketR48 === null || basketR48 > P.dipB48)) {
+  if (dd <= 0.03 && npos === 0 && (basketR48 === null || basketR48 > P.dipB48)) {
     const dip = F.dd96 < P.dip && F.r4 !== null && F.r4 > 0 && F.r12 !== null && F.r12 > 0 &&
       F.mom > P.dipMom && basketR24 > P.dipBasket && F.c > F.sma48 * 0.995;
-    if (dip) return tryBuy(Math.min(P.sizeDip, Math.floor(cashFrac * 100) - 1));
+    if (dip) return tryBuy(Math.min(Math.round(P.sizeDip * volScale), Math.floor(cashFrac * 100) - 1));
   }
   if (tradesMade === 0 && step >= P.fallbackStep && rank === 0 && F.r24 !== null && F.r24 > P.fallbackR24) {
     return tryBuy(Math.min(20, Math.floor(cashFrac * 100) - 1));
