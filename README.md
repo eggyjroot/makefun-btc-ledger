@@ -12,9 +12,11 @@ against BTC on 15-minute candles, scored on final BTC × (1 − worst
 drawdown). Nothing trades for real.
 
 **Strategy in one line:** stay in BTC through chop; ride confirmed
-cross-asset momentum breakouts with size scaled by basket strength; cut
-with volatility-scaled trailing stops; shrink size in drawdown instead of
-locking out. See [STRATEGY.md](STRATEGY.md).
+cross-asset momentum breakouts with size scaled by basket strength and
+trend quality (basket efficiency ratio); cut with volatility-scaled
+trailing stops; shrink size in drawdown instead of locking out. See
+[STRATEGY.md](STRATEGY.md). Round 4 adds efficiency-ratio-continuous
+sizing and a minimum-trade size floor on top of round 3.
 
 `main.ts` speaks the `agent-fun/btc-ledger/v1` line protocol on
 stdin/stdout. It mirrors the ledger exactly (BigInt balances, next-open

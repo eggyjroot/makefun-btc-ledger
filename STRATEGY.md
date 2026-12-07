@@ -195,3 +195,46 @@ high-frequency scalpers and dev-window-overfit bots collapsed on the
 unseen final window. This bot blends the first two families and
 explicitly optimizes the drawdown term the earlier PnL-only races
 ignored.
+
+## Round 4 — trend-quality sizing (2026-12-07)
+
+Round 3's chop guard was binary: efficiency ratio below 0.18 cut size,
+above it size ignored trend quality entirely. Round 4 makes breakout
+size follow trend quality continuously and fixes a silent failure the
+binary guard hid:
+
+1. **Efficiency-ratio sizing.** Breakout size scales by
+   clamp(0.8 + 0.4 × ER48, 0.85, 1.2), where ER48 is the basket's
+   48-step efficiency ratio (|net move| / path length). Directionless
+   markets (ER near 0) probe at 85% size; clean trends (ER above 0.5)
+   size up to 120%. In practice the multiplier mostly shrinks chop
+   entries a little further and leaves confirmed trends untouched —
+   the drawdown brake and volatility sizing still govern risk.
+2. **Minimum-trade floor.** A valid breakout whose scaled size lands
+   at 14–19% is bumped to the 20% minimum trade instead of being
+   silently skipped. Without the floor, ER sizing pushed marginal
+   entries under the minimum in gap-heavy worlds and changed the
+   bot's path for the worse (held-out worst world 0.9108 without the
+   floor, 0.9366 with it, vs round 3's 0.9339).
+
+Selection followed the round-3 protocol with one addition: a second
+held-out suite (different constructions — W-shaped paths, sine chop,
+volatility clustering, late crash, new gap seeds) used only for final
+confirmation. Candidates had to beat round 3 on held-out v1, on the
+selection stress suite, on fresh seeds, and on held-out v2. Rejected
+after A/B: partial take-profit (protects drawdown, 2.59% → 2.11%
+worst regime DD, but cuts trend worlds by ~0.09 — the wrong trade
+when only the top 3 of one unseen window pay), trend-gated add-ons
+and larger add-ons (tail damage), pullback entries, larger base
+sizes, and 2-step exit confirmation (held-out regression).
+
+Before → after (exact-replica simulator, verified against official
+grade-local): practice score 1.0109 → 1.0094 with worst DD 0.96% →
+0.87%; robust objective 0.9935 → 0.9943; selection worst world
+0.9524 → 0.9556; fresh-seed worst 0.9595 → 0.9638; regime worst
+0.9780 → 0.9799; held-out v1 worst 0.9517 → 0.9563 and median
+1.0158 → 1.0460; held-out v2 worst 0.9339 → 0.9366, p10 0.9549 →
+0.9627, worst DD 3.56% → 3.42%; blow-off world 1.1900 → 1.1988.
+All ER-sizing constants were perturbed (slope 0.3–0.6, floor
+0.7–0.85, cap 1.15–1.3) with no knife-edge: robust stayed
+0.9941–0.9945 and the held-out v2 worst world was identical.

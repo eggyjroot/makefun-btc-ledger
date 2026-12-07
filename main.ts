@@ -7,8 +7,13 @@ const PB = 1000000000000n;
 const UNI = ["ETH", "SOL", "RAY"];
 const TOTAL_STEPS = 288; // both the practice and final windows are 288 steps of 15 minutes
 
-// Round 3: round-2 parameters plus four structural robustness mechanisms aimed at
-// the unseen final window (see STRATEGY.md "Round 3"):
+// Round 4: round-3 bot plus efficiency-ratio-continuous sizing (see STRATEGY.md
+// "Round 4"): breakout size x clamp(0.8 + 0.4 x ER48, 0.85, 1.2), so size follows
+// trend quality continuously instead of only the binary chop guard, plus a
+// minimum-trade floor (a valid breakout sized 14-19% is bumped to the 20% minimum
+// instead of being silently skipped). Round 3: round-2 parameters plus four
+// structural robustness mechanisms aimed at the unseen final window
+// (see STRATEGY.md "Round 3"):
 //  1. graduated drawdown brake (size scales down from 1.5% DD instead of a binary
 //     brake at 4.43% that engaged after the damage),
 //  2. chop guard: basket 48-step efficiency ratio < 0.18 halves conviction
@@ -196,7 +201,13 @@ function decide(cd: Candle): string {
   };
   if (bo && rank >= 0 && rank < P.topn) {
     const strength = Math.min(1, basketR24 / P.bFull);
-    const size = Math.round((P.sizeLo + (P.sizeHi - P.sizeLo) * strength) * ddScale * volScale * (chop ? 0.65 : 1));
+    // Round 4: size follows trend quality continuously via the basket efficiency
+    // ratio (near 0 = directionless chop, near 1 = clean trend), and a valid
+    // breakout sized just under the 20% minimum trade is bumped to 20 instead
+    // of being silently skipped.
+    const erMult = effRatio !== null ? Math.max(0.85, Math.min(1.2, 0.8 + 0.4 * effRatio)) : 1;
+    let size = Math.round((P.sizeLo + (P.sizeHi - P.sizeLo) * strength) * ddScale * volScale * (chop ? 0.65 : 1) * erMult);
+    if (size >= 14 && size < 20) size = 20;
     return tryBuy(Math.min(size, Math.floor(cashFrac * 100) - 1));
   }
   if (dd <= 0.03 && npos === 0 && (basketR48 === null || basketR48 > P.dipB48)) {
