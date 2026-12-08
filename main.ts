@@ -7,6 +7,14 @@ const PB = 1000000000000n;
 const UNI = ["ETH", "SOL", "RAY"];
 const TOTAL_STEPS = 288; // both the practice and final windows are 288 steps of 15 minutes
 
+// Round 5: round-4 bot plus jump-regime entry control (see STRATEGY.md "Round 5"):
+//  1. post-jump breakout block: no momentum-breakout entry within 3 steps after a
+//     single-candle move larger than 2% in that asset (breakouts fired into the
+//     first candles after a gap/jump are the main source of whipsaw drawdown and
+//     fee bleed in gap-heavy regimes; dip entries stay allowed),
+//  2. jump-intensity guard: when an asset has printed 3+ jumps larger than 1.5%
+//     within the last 48 steps, breakout size is halved and dip entries are
+//     blocked (a jump-cluster regime, not a tradeable trend).
 // Round 4: round-3 bot plus efficiency-ratio-continuous sizing (see STRATEGY.md
 // "Round 4"): breakout size x clamp(0.8 + 0.4 x ER48, 0.85, 1.2), so size follows
 // trend quality continuously instead of only the binary chop guard, plus a
@@ -45,6 +53,8 @@ const hist = new Map<string, number[]>(UNI.map((a) => [a, []]));
 let pending: Pending[] = [];
 const pos = new Map<string, Pos>();
 const cool = new Map<string, number>(UNI.map((a) => [a, -99]));
+const lastBigJump = new Map<string, number>(UNI.map((a) => [a, -99]));
+const jumpSteps = new Map<string, number[]>(UNI.map((a) => [a, []]));
 let peakEq: bigint = PB;
 let lastBuy = -99;
 let tradesMade = 0;
@@ -115,6 +125,14 @@ function decide(cd: Candle): string {
   applyFillsFor(a, cd.o);
   latest.set(a, cd.c);
   hist.get(a)!.push(Number(cd.c) / 1e12);
+  {
+    const h = hist.get(a)!;
+    if (h.length > 1) {
+      const lastRet = h[h.length - 1] / h[h.length - 2] - 1;
+      if (Math.abs(lastRet) > 0.02) lastBigJump.set(a, step);
+      if (Math.abs(lastRet) > 0.015) jumpSteps.get(a)!.push(step);
+    }
+  }
   const F = feats(a);
   const eq = equity();
   if (eq > peakEq) peakEq = eq;
@@ -186,7 +204,10 @@ function decide(cd: Candle): string {
   // Graduated drawdown brake: the score taxes worst drawdown multiplicatively,
   // so size shrinks early (from 1.5% DD) instead of waiting for a 4.43% binary brake.
   const ddScale = dd <= 0.015 ? 1 : dd <= 0.03 ? 0.7 : dd <= 0.045 ? 0.5 : 0.35;
-  const bo = F.r24 !== null && F.r24 > P.r24In * (chop ? 1.25 : 1) && F.r48 !== null && F.r48 > P.r48In &&
+  const jumps48 = jumpSteps.get(a)!.filter((s) => step - s < 48).length;
+  const jumpHit = jumps48 >= 3;
+  const postJumpBlock = step - lastBigJump.get(a)! < 3;
+  const bo = !postJumpBlock && F.r24 !== null && F.r24 > P.r24In * (chop ? 1.25 : 1) && F.r48 !== null && F.r48 > P.r48In &&
     F.r12 !== null && F.r12 > P.r12In && F.c > F.sma48 && F.dd48 > P.nearHigh && basketR24 > P.bOn && (basketR48 === null || basketR48 > P.b48On);
   const tryBuy = (sizePct: number): string => {
     const waiting = pending.filter((p) => p.side === "buy").reduce((s, p) => s + p.amount, 0n);
@@ -206,11 +227,11 @@ function decide(cd: Candle): string {
     // breakout sized just under the 20% minimum trade is bumped to 20 instead
     // of being silently skipped.
     const erMult = effRatio !== null ? Math.max(0.85, Math.min(1.2, 0.8 + 0.4 * effRatio)) : 1;
-    let size = Math.round((P.sizeLo + (P.sizeHi - P.sizeLo) * strength) * ddScale * volScale * (chop ? 0.65 : 1) * erMult);
+    let size = Math.round((P.sizeLo + (P.sizeHi - P.sizeLo) * strength) * ddScale * volScale * (chop ? 0.65 : 1) * erMult * (jumpHit ? 0.5 : 1));
     if (size >= 14 && size < 20) size = 20;
     return tryBuy(Math.min(size, Math.floor(cashFrac * 100) - 1));
   }
-  if (dd <= 0.03 && npos === 0 && (basketR48 === null || basketR48 > P.dipB48)) {
+  if (dd <= 0.03 && npos === 0 && !jumpHit && (basketR48 === null || basketR48 > P.dipB48)) {
     const dip = F.dd96 < P.dip && F.r4 !== null && F.r4 > 0 && F.r12 !== null && F.r12 > 0 &&
       F.mom > P.dipMom && basketR24 > P.dipBasket && F.c > F.sma48 * 0.995;
     if (dip) return tryBuy(Math.min(Math.round(P.sizeDip * volScale), Math.floor(cashFrac * 100) - 1));

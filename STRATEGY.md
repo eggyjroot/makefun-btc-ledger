@@ -238,3 +238,59 @@ grade-local): practice score 1.0109 → 1.0094 with worst DD 0.96% →
 All ER-sizing constants were perturbed (slope 0.3–0.6, floor
 0.7–0.85, cap 1.15–1.3) with no knife-edge: robust stayed
 0.9941–0.9945 and the held-out v2 worst world was identical.
+
+## Round 5
+
+Round 4's worst unseen worlds were gap worlds: an asset gaps more
+than 2% in one candle, the breakout signal fires into the jump, and
+the position whipsaws out through the trailing stop — fee bleed
+plus drawdown, repeated (18 trades and 3.42% worst DD in the worst
+held-out v2 world). Round 5 adds jump-regime entry control, the
+entry-side analogue of volatility targeting (size follows the
+volatility regime instead of assuming every breakout is equal):
+
+1. **Post-jump breakout block.** No momentum-breakout entry within
+   3 steps after a single-candle move larger than 2% in that asset.
+   A breakout printed by the jump candle itself is not confirmed
+   strength; waiting three candles lets the signal re-form on real
+   follow-through. Dip entries stay allowed — blocking them after
+   down-jumps was tested and hurt (it delays mean-reversion entries
+   in high-volatility downtrends).
+2. **Jump-intensity guard.** When an asset has printed 3 or more
+   jumps larger than 1.5% within the last 48 steps, breakout size
+   is halved and dip entries are blocked. A jump cluster is a
+   news/gap regime, not a tradeable trend; exposure is cut until
+   the cluster ages out.
+
+Selection kept the round-4 protocol and tightened it: a third
+held-out suite (fat-tailed noise, OU chop, decorrelated assets,
+double tops, volatility-spike days, bear grinds, staircases) and
+two untouched fresh-seed blocks (401–440 for selection, 501–540
+for final confirmation only) were built before any round-5
+mechanism was tested. The candidate had to beat round 4 on the
+worst-case floor without losing any upside world. Rejected after
+A/B: EWMA volatility targeting (RiskMetrics λ=0.94 for sizing —
+raises the floor but costs 0.019 in smooth-trend worlds, because
+EWMA reads accelerating trends as higher volatility and shrinks
+exactly the entries that pay), CPPI-style partial exits on
+position drawdown (sells trend pullbacks, −0.03 in vol-trend
+worlds — the known CPPI failure mode), two-sided vol targeting,
+downside semi-deviation sizing, breadth gates, loss-streak
+cooldowns, trade budgets, 2-position risk parity (destroys the
+held-out floor), and chop dip-sleeve removal (raises the floor
+further but costs 0.035 of held-out median — dip entries earn
+their keep in V-shaped recoveries).
+
+Before → after (exact-replica simulator): practice score
+unchanged at 1.0094 (the mechanism never fires on the practice
+window — by design it only acts in jump regimes); robust
+objective unchanged 0.9943; held-out v2 worst world 0.9366 →
+0.9575 with worst DD 3.42% → 2.75%; held-out v3 worst world
+0.9606 → 0.9872; regime worst 0.9799 → 0.9801, median 1.0020 →
+1.0046; held-out v1 p10 0.9718 → 0.9737; every upside world
+preserved (trend 1.2067, blow-off 1.1988, staircase 1.0758 →
+1.0817); fee-doubling stress floor (held-out v2+v3 at 60 bps)
+0.9174 → 0.9204. Sensitivity: block length 3–6 steps is
+identical, jump threshold 1.8–2.0% identical (2.5%+ loses the
+vol-spike-day gain), so the constants sit on a plateau, not a
+knife-edge.

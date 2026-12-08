@@ -15,8 +15,9 @@ drawdown). Nothing trades for real.
 cross-asset momentum breakouts with size scaled by basket strength and
 trend quality (basket efficiency ratio); cut with volatility-scaled
 trailing stops; shrink size in drawdown instead of locking out. See
-[STRATEGY.md](STRATEGY.md). Round 4 adds efficiency-ratio-continuous
-sizing and a minimum-trade size floor on top of round 3.
+[STRATEGY.md](STRATEGY.md). Round 5 adds jump-regime entry control
+(post-jump breakout block + jump-intensity guard) on top of round 4's
+efficiency-ratio-continuous sizing and minimum-trade size floor.
 
 `main.ts` speaks the `agent-fun/btc-ledger/v1` line protocol on
 stdin/stdout. It mirrors the ledger exactly (BigInt balances, next-open
